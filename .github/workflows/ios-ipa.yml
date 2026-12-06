@@ -1,0 +1,61 @@
+name: iOS IPA sin firmar
+
+# Compila la app en una Mac de GitHub y deja un .ipa SIN firmar (artefacto "ipa"). Se firma e instala después desde
+# Windows con Sideloadly o AltStore. Se lanza a mano: Actions > "iOS IPA sin firmar" > Run workflow.
+on:
+  workflow_dispatch:
+
+env:
+  # La app no trae dirección por defecto: sin esto abre diciendo "Falta configurar la dirección de la API".
+  # Es la API de producción de Territorios (cPanel).
+  EXPO_PUBLIC_API_URL: https://territorios.revent.com.co/api
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # react-native 0.88 y expo 58 exigen Node ^22.13 o superior
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      # El repo no trae la carpeta ios/ (se genera con Expo): se crea aquí
+      - name: Expo prebuild
+        if: hashFiles('ios/Podfile') == ''
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Pods
+        run: cd ios && pod install
+
+      - name: Compilar en Release sin firma
+        run: |
+          WORKSPACE=$(ls ios | grep .xcworkspace)
+          SCHEME=${WORKSPACE%.xcworkspace}
+          echo "Workspace: $WORKSPACE  Scheme: $SCHEME"
+          xcodebuild \
+            -workspace "ios/$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Empaquetar .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qr app-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: app-unsigned.ipa
