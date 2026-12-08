@@ -25,7 +25,7 @@ import Spinner from '../../../components/Spinner'
 import StatusPill from '../../../components/StatusPill'
 
 /**
- * Detalle de una salida: fecha, territorio, punto de encuentro, equipo, manzanas planeadas y avisos. Desde aquí se
+ * Detalle de una salida: fecha, territorio, casa del hermano anfitrión (el lugar de la salida), equipo, manzanas planeadas y avisos. Desde aquí se
  * registra la predicación (capitán/auxiliar, con `outings.record`), se edita o se cancela (con `outings.update`).
  */
 const makeStyles = (t) => ({
@@ -48,7 +48,7 @@ const OutingView = () => {
   const { can, user, congregations, isGlobal } = useAuth()
   const [busy, setBusy] = useState(false)
   const { data, loading, error, reload, refreshing, refresh } = useLoad(id ? () => OutingsService.find(id) : null, [id])
-  const outing = data?.data
+  const outing = data?.data?.outing
 
   if (loading) return <Spinner screen />
   if (error && !outing) return <ErrorState error={error} onRetry={reload} />
@@ -56,7 +56,7 @@ const OutingView = () => {
   const date = parseDate(outing.scheduled_at)
   const status = OUTING_STATUS[outing.status] ?? OUTING_STATUS.scheduled
   const scheduled = outing.status === 'scheduled'
-  const mine = [outing.captain_id, outing.auxiliary_id].includes(user?.id)
+  const mine = !!user?.person_id && [outing.captain_id, outing.auxiliary_id].includes(user.person_id)
   const canRecord = scheduled && can('outings.record') && (mine || can('outings.update'))
 
   const cancel = async () => {
@@ -67,9 +67,9 @@ const OutingView = () => {
       const response = await OutingsService.update(outing.id, {
         scheduled_at: outing.scheduled_at,
         territory_id: outing.territory_id,
-        meeting_point_id: outing.meeting_point_id,
         captain_id: outing.captain_id,
         auxiliary_id: outing.auxiliary_id,
+        host_person_id: outing.host_person_id ?? null,
         notes: outing.notes,
         block_ids: (outing.blocks ?? []).map((block) => block.id),
         status: 'cancelled',
@@ -94,7 +94,7 @@ const OutingView = () => {
           <HeroText variant="muted">{formatTime(date)}</HeroText>
           <View style={styles.chips}>
             <HeroChip icon={<Feather name="flag" size={13} color={theme.onBrand} />} label={status.label} />
-            {outing.meeting_point ? <HeroChip icon={<Feather name="map-pin" size={13} color={theme.onBrand} />} label={outing.meeting_point.name} /> : null}
+            {outing.host ? <HeroChip icon={<Feather name="home" size={13} color={theme.onBrand} />} label={outing.host.full_name} /> : null}
           </View>
         </HeroCard>
       </Reveal>
@@ -118,9 +118,9 @@ const OutingView = () => {
         <InfoLine icon="flag" label="Estado" value={status.label} tone={status.tone} />
         <InfoLine icon="layers" label="Territorio" value={`${outing.territory?.number} · ${outing.territory?.name} (último trabajo ${agoText(outing.territory?.last_worked_at)})`} />
         {isGlobal || congregations.length > 1 ? <InfoLine icon="flag" label="Congregación" value={outing.territory?.congregation?.name} /> : null}
-        <InfoLine icon="map-pin" label="Punto de encuentro" value={outing.meeting_point ? `${outing.meeting_point.name}${outing.meeting_point.address ? ` · ${outing.meeting_point.address}` : ''}` : null} />
-        <InfoLine icon="user" label="Capitán" value={outing.captain?.name} />
-        <InfoLine icon="users" label="Auxiliar" value={outing.auxiliary?.name} />
+        <InfoLine icon="user" label="Capitán" value={outing.captain?.full_name} />
+        <InfoLine icon="users" label="Auxiliar" value={outing.auxiliary?.full_name} />
+        <InfoLine icon="home" label="Casa del hermano" value={outing.host ? [outing.host.full_name, outing.host.address].filter(Boolean).join(' · ') : null} />
         <InfoLine icon="file-text" label="Notas" value={outing.notes} />
       </PageCard>
 

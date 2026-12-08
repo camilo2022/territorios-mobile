@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { usePageAction } from '../../context/ChromeContext'
 import NotificationsService from '../../services/notifications.service'
 import { open } from '../../navigation/params'
+import { listOf, paginationOf } from '../../utils/response'
 import { useStyles, useTheme } from '../../theme/ThemeContext'
 import { font } from '../../theme/fonts'
 import { cardShadow, radius, NAV_SPACE } from '../../theme/layout'
@@ -17,18 +18,21 @@ import PressableScale from '../../components/PressableScale'
 import Spinner from '../../components/Spinner'
 
 /**
- * Eventos = Notificaciones (GET /notifications/all): lista cronológica de lo que pasa en las congregaciones del usuario
- * (territorio trabajado, salida programada, barrios asignados…), agrupada por día. La abren la campana de la barra de
- * abajo y la opción "Eventos" del menú. Al abrirla se marca todo como leído (POST /notifications/read) y la campana
- * pierde su insignia; los que estaban sin leer conservan el punto mientras la pantalla siga abierta.
- * Tocar un evento abre lo que lo originó (territorio, salida o congregación).
+ * Notificaciones (GET /notifications/all): lista cronológica de lo que pasa en las congregaciones del usuario
+ * (territorio trabajado, salida programada, barrios asignados…), agrupada por día. La abre la campana de la barra de
+ * abajo (la opción "Eventos" del menú es la gestión de tipos de notificación). Al abrirla se marca todo como leído (POST /notifications/read_all) y la campana
+ * (contador `unread`) pierde su insignia; los que estaban sin leer (`read_at` null) conservan el punto mientras la pantalla
+ * siga abierta. Tocar un evento abre lo que lo originó (`model_type` + `model_id`: territorio, salida, congregación o persona)
+ * y, si seguía sin leer, lo marca (PATCH /notifications/read/{id}).
  */
 const PER_PAGE = 30
 
+// model_type de la notificación → pantalla (y permiso que la abre)
 const SUBJECT_ROUTES = {
-  territory: '/territories/view',
-  outing: '/outings/view',
-  congregation: '/congregations/view',
+  territory: { path: '/territories/view', permission: 'territories.find' },
+  outing: { path: '/outings/view', permission: 'outings.find' },
+  congregation: { path: '/congregations/view', permission: 'congregations.find' },
+  person: { path: '/people/edit', permission: 'people.update' },
 }
 
 const makeStyles = (t) => ({
@@ -45,7 +49,7 @@ const makeStyles = (t) => ({
 })
 
 const Notifications = () => {
-  usePageAction('Eventos')
+  usePageAction('Notificaciones')
   const router = useRouter()
   const styles = useStyles(makeStyles)
   const { theme } = useTheme()
@@ -70,13 +74,14 @@ const Notifications = () => {
       try {
         const response = await NotificationsService.all({ page: number, per_page: PER_PAGE })
         const body = response.data ?? {}
-        const rows = body.data ?? []
+        const rows = listOf(response, 'notifications')
+        const pagination = paginationOf(response, { current_page: number, total_pages: number })
         setItems((prev) => (number === 1 ? rows : [...prev, ...rows.filter((row) => !prev.some((item) => item.id === row.id))]))
-        setPage({ current: body.current_page ?? number, last: body.last_page ?? number })
+        setPage({ current: pagination.current_page ?? number, last: pagination.total_pages ?? number })
         setError(null)
         // Ya se vio la lista: todo queda leído y la campana pierde su insignia
         if (number === 1 && body.unread) {
-          NotificationsService.read()
+          NotificationsService.readAll()
             .then(() => setUnreadNotifications(0))
             .catch(() => {})
         } else if (number === 1) {
@@ -126,9 +131,26 @@ const Notifications = () => {
     return out
   }, [items])
 
+  const target = (item) => {
+    const route = SUBJECT_ROUTES[item.model_type]
+    return route && item.model_id && can(route.permission) ? route : null
+  }
+
   const openSubject = (item) => {
-    const path = SUBJECT_ROUTES[item.subject_type]
-    if (path && item.subject_id) open(router, path, { id: item.subject_id })
+    const route = target(item)
+    if (!route) return
+    // Si seguía sin leer, se marca esa sola; el contador de la campana sale de la respuesta (`unread`)
+    if (!item.read_at) {
+      NotificationsService.read(item.id)
+        .then((response) => {
+          const read = response.data?.notification?.read_at ?? new Date().toISOString()
+          setItems((prev) => prev.map((row) => (row.id === item.id ? { ...row, read_at: read } : row)))
+          if (typeof response.data?.unread === 'number') setUnreadNotifications(response.data.unread)
+        })
+        .catch(() => {})
+    }
+    // La ruta de la app para una persona edita en [crud]: la pantalla lee el recurso de la ruta
+    open(router, route.path, { id: item.model_id })
   }
 
   if (!allowed) {
@@ -161,17 +183,17 @@ const Notifications = () => {
         ) : null
       }
       renderItem={({ item }) => {
-        const target = SUBJECT_ROUTES[item.subject_type] && item.subject_id
+        const hasTarget = !!target(item)
         const meta = [showCongregation ? item.congregation : null, relativeTime(item.created_at)].filter(Boolean).join(' · ')
         return (
-          <PressableScale scaleTo={0.985} style={styles.card} onPress={target ? () => openSubject(item) : undefined} disabled={!target} accessibilityRole={target ? 'button' : undefined}>
+          <PressableScale scaleTo={0.985} style={styles.card} onPress={hasTarget ? () => openSubject(item) : undefined} disabled={!hasTarget} accessibilityRole={hasTarget ? 'button' : undefined}>
             <IconBadge icon={item.icon || 'bell'} tone={item.tone || 'gray'} size={42} />
             <View style={styles.body}>
               <View style={styles.head}>
                 <Text style={styles.title} numberOfLines={2}>
                   {item.title}
                 </Text>
-                {item.unread ? <View style={styles.dot} accessibilityLabel="No leída" /> : null}
+                {!item.read_at ? <View style={styles.dot} accessibilityLabel="No leída" /> : null}
               </View>
               {item.message ? <Text style={styles.message}>{item.message}</Text> : null}
               <Text style={styles.meta}>{meta}</Text>

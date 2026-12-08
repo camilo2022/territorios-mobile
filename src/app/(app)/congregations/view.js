@@ -41,6 +41,9 @@ const MAP_STATUS = {
 
 const makeStyles = (t) => ({
   scroll: { paddingHorizontal: 12, paddingBottom: 36 + NAV_SPACE, gap: 14 },
+  group: { paddingVertical: 12, gap: 8, borderTopWidth: 1, borderTopColor: t.border },
+  member: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 6 },
+  memberName: { flex: 1, fontFamily: font.poppins, fontSize: 13, color: t.text },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   row: { flexDirection: 'row', gap: 10 },
   body: { paddingHorizontal: 16, paddingBottom: 12 },
@@ -61,7 +64,7 @@ const UsersManager = ({ congregationId, current, onSaved, onCancel }) => {
   const toast = useToast()
   const [value, setValue] = useState(current.map((user) => user.id))
   const [saving, setSaving] = useState(false)
-  const { options, loading } = useRemoteOptions({ url: '/users/all', params: { per_page: 1000, column: 'name', dir: 'asc' }, label: (user) => `${user.name} (@${user.username})` })
+  const { options, loading } = useRemoteOptions({ url: '/users/all', listKey: 'users', params: { per_page: 1000, column: 'username', dir: 'asc' }, label: (user) => `${user.name} (@${user.username})` })
 
   const save = async () => {
     setSaving(true)
@@ -104,7 +107,10 @@ const CongregationView = () => {
   const canTerritories = can('territories.all')
   const territories = useLoad(canTerritories ? () => get('/territories/all', { congregation_id: id, per_page: 200, column: 'number', dir: 'asc' }) : null, [id, canTerritories])
 
-  const congregation = detail.data?.data
+  const canGroups = can('groups.all')
+  const groups = useLoad(canGroups ? () => get('/groups/all', { congregation_id: id, per_page: 200, column: 'number', dir: 'asc' }) : null, [id, canGroups])
+
+  const congregation = detail.data?.data?.congregation
   const canUpdate = can('congregations.update')
 
   if (detail.loading) return <Spinner screen />
@@ -112,12 +118,14 @@ const CongregationView = () => {
 
   const neighborhoods = congregation?.neighborhoods ?? []
   const users = congregation?.users ?? []
-  const territoryRows = territories.data?.data?.data ?? []
+  const territoryRows = territories.data?.data?.territories ?? []
+  const groupRows = groups.data?.data?.groups ?? []
   const place = [congregation?.city?.name, congregation?.city?.department?.name, congregation?.city?.department?.country?.name].filter(Boolean).join(' · ')
 
   const refresh = () => {
     detail.refresh()
     if (canTerritories) territories.reload()
+    if (canGroups) groups.reload()
   }
 
   const unassign = async (hood) => {
@@ -238,6 +246,37 @@ const CongregationView = () => {
             {can('territories.store') ? (
               <View style={styles.footer}>
                 <Button variant="add" icon="plus" title="Crear territorio" onPress={() => open(router, '/territories/create', { congregation_id: id })} />
+              </View>
+            ) : null}
+          </View>
+        </PageCard>
+      ) : null}
+
+      {canGroups ? (
+        <PageCard title="Grupos" aside={<StatusPill label={`${groupRows.length}`} tone="info" dot={false} />} flush>
+          <View style={styles.body}>
+            {groups.loading ? <Spinner /> : null}
+            {!groups.loading && groupRows.length === 0 ? <Text style={styles.hint}>Todavía no tiene grupos.</Text> : null}
+            {groupRows.map((group, index) => (
+              <View key={group.id} style={[styles.group, index === 0 && styles.territoryFirst]}>
+                <PressableScale scaleTo={0.98} onPress={() => (can('groups.update') ? open(router, '/groups/edit', { id: group.id }) : null)} accessibilityRole="button">
+                  <Text style={styles.territoryName}>{[`Grupo ${group.number}`, group.name].filter(Boolean).join(' · ')}</Text>
+                  <Text style={styles.territoryMeta}>
+                    {[group.captain?.full_name ? `Capitán: ${group.captain.full_name}` : null, group.assistant?.full_name ? `Subcapitán: ${group.assistant.full_name}` : null, `${group.people?.length ?? 0} ${group.people?.length === 1 ? 'persona' : 'personas'}`].filter(Boolean).join(' · ')}
+                  </Text>
+                </PressableScale>
+                {(group.people ?? []).map((person) => (
+                  <View key={person.id} style={styles.member}>
+                    <Avatar name={person.full_name} size={30} />
+                    <Text style={styles.memberName} numberOfLines={1}>{person.full_name}</Text>
+                    {person.id === group.captain_id ? <StatusPill label="Capitán" tone="info" dot={false} /> : person.id === group.assistant_id ? <StatusPill label="Subcapitán" tone="gray" dot={false} /> : null}
+                  </View>
+                ))}
+              </View>
+            ))}
+            {can('groups.store') ? (
+              <View style={styles.footer}>
+                <Button variant="add" icon="plus" title="Crear grupo" onPress={() => open(router, '/groups/create', { congregation_id: id })} />
               </View>
             ) : null}
           </View>

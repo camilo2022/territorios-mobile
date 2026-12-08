@@ -29,7 +29,7 @@ const Modules = () => {
   const styles = useStyles(makeStyles)
   const { theme } = useTheme()
   const { data, loading, error, reload, refreshing, refresh } = useLoad(() => ModulesService.all({ per_page: 100, column: 'sort_order', dir: 'asc' }), [])
-  const modules = data?.data?.data ?? []
+  const modules = data?.data?.modules ?? []
 
   if (loading) return <Spinner screen />
   if (error && !data) return <ErrorState error={error} onRetry={reload} />

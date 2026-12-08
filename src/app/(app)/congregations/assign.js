@@ -102,7 +102,7 @@ const AssignNeighborhood = () => {
           get('/blocks/all', { neighborhood_id: option.id, per_page: 5000, column: 'code', dir: 'asc' }).catch(() => null),
         ])
         const byBlock = {}
-        ;(blocksResponse?.data?.data ?? []).forEach((block) => {
+        ;(blocksResponse?.data?.blocks ?? []).forEach((block) => {
           byBlock[block.id] = block.congregation_id ?? null
         })
         const mine = Object.keys(byBlock).filter((blockId) => byBlock[blockId] === congregationId).map(Number)

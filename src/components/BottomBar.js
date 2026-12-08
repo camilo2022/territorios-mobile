@@ -26,7 +26,7 @@ const PILL_WIDTH = 56 // ancho de la pastilla del acceso activo (solo el icono, 
  * en `(app)/_layout.js`), no le quita espacio a la pantalla. Se oculta mientras el teclado está abierto.
  *
  * Las dos sombras necesitan dos capas (una vista solo dibuja una sombra). En Android solo se ve la oscura (elevation).
- * Accesos: Módulos · Registrar o Mapa (según permisos) · [botón central: Inicio, con el logo JW] · Notificaciones · Perfil.
+ * Accesos: Módulos · Mis salidas, Registrar o Mapa (según permisos) · [botón central: Inicio, con el logo JW] · Notificaciones · Perfil.
  * Los que el usuario no puede usar no se muestran.
  */
 const makeStyles = (t) => ({
@@ -66,7 +66,9 @@ const makeStyles = (t) => ({
 /** Accesos que ve el usuario, según sus permisos. */
 const buildItems = (can) => {
   const items = [{ key: 'menu', path: '/menu', label: 'Módulos', icon: 'grid', match: (p) => p === '/menu' }]
-  if (can('outings.record') || can('records.store')) {
+  if (can('outings.mine')) {
+    items.push({ key: 'record', path: '/my_outings', label: 'Mis salidas', icon: 'calendar', match: (p) => p.startsWith('/my_outings') })
+  } else if (can('outings.record') || can('records.store')) {
     items.push({ key: 'record', path: '/record', label: 'Registrar predicación', icon: 'edit-3', match: (p) => p.startsWith('/record') })
   } else if (can('territories.map')) {
     items.push({ key: 'record', path: '/map', label: 'Mapa', icon: 'map', match: (p) => p === '/map' })

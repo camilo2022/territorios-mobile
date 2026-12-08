@@ -52,7 +52,7 @@ const RecordPicker = () => {
 
   const filtered = useMemo(() => {
     const text = search.trim().toLowerCase()
-    const rows = territories.data?.data?.data ?? []
+    const rows = territories.data?.data?.territories ?? []
     return text ? rows.filter((row) => `${row.number} ${row.name}`.toLowerCase().includes(text)) : rows
   }, [territories.data, search])
   const refresh = useCallback(() => {
@@ -60,7 +60,7 @@ const RecordPicker = () => {
     territories.reload()
   }, [outings, territories])
 
-  const pending = outings.data?.data?.data ?? []
+  const pending = outings.data?.data?.outings ?? []
 
   return (
     <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} tintColor={theme.blue} colors={[theme.blue]} />}>

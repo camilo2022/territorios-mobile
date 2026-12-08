@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import useRemoteOptions from '../hooks/useRemoteOptions'
 import FilterChips from './FilterChips'
 
-const ALL = { url: '/congregations/all', params: { per_page: 200, column: 'name', dir: 'asc' }, label: (c) => c.name }
+const ALL = { url: '/congregations/all', listKey: 'congregations', params: { per_page: 200, column: 'name', dir: 'asc' }, label: (c) => c.name }
 
 /**
  * Selector de la congregación activa (mapa general, crear territorios y salidas).

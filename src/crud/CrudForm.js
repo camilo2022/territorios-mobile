@@ -7,6 +7,7 @@ import { usePageAction } from '../context/ChromeContext'
 import { useDirty } from '../hooks/useDiscardGuard'
 import { useAuth } from '../context/AuthContext'
 import { pointsToPolygon } from '../utils/geo'
+import { itemOf } from '../utils/response'
 import useRemoteOptions from '../hooks/useRemoteOptions'
 import { useStyles } from '../theme/ThemeContext'
 import { font } from '../theme/fonts'
@@ -15,8 +16,10 @@ import Button from '../components/Button'
 import ColorField from '../components/ColorField'
 import FormGate, { useGateTask } from '../components/FormGate'
 import FormScreen, { FormFooter, FormScroll } from '../components/FormScreen'
-import { DateField, FieldLabel, InputField, SelectField, SwitchField } from '../components/forms'
+import { DateField, FieldLabel, InputField, SelectField, SwitchField, TimeField } from '../components/forms'
+import RelativesField from '../components/RelativesField'
 import CityField from '../components/CityField'
+import PlaceField from '../components/PlaceField'
 import LocationField from '../components/LocationField'
 import PolygonDrawer from '../components/PolygonDrawer'
 import MultiSelectField from '../components/MultiSelectField'
@@ -24,7 +27,7 @@ import Spinner from '../components/Spinner'
 
 /**
  * Formulario genérico de crear o editar un registro (países, departamentos, ciudades, barrios, manzanas, congregaciones,
- * usuarios, puntos de encuentro). Revisa los obligatorios, pide confirmación, y si el backend responde 422 muestra cada
+ * usuarios). Revisa los obligatorios, pide confirmación, y si el backend responde 422 muestra cada
  * error bajo su campo. Salir con datos escritos pide confirmación (FormScreen `dirty`).
  *
  * Tipos de campo extra: `decimal` (latitud/longitud), `info` (texto de solo lectura: `value(values)`), `polygon`
@@ -50,8 +53,8 @@ const emptyValue = (field) => {
   if (field.type === 'select') return null
   if (field.type === 'color') return field.default ?? ''
   if (field.type === 'location') return ''
-  if (field.type === 'multiselect') return []
-  if (field.type === 'city' || field.type === 'polygon' || field.type === 'info') return null
+  if (field.type === 'multiselect' || field.type === 'relatives') return []
+  if (field.type === 'city' || field.type === 'place' || field.type === 'polygon' || field.type === 'info') return null
   return ''
 }
 
@@ -85,7 +88,17 @@ const fromRecord = (config, record) => {
     if (field.type === 'location') {
       values.latitude = record.latitude ?? ''
       values.longitude = record.longitude ?? ''
-    } else if (field.type === 'city') values[field.key] = record.city ? { ...record.city } : null
+    } else if (field.type === 'place') {
+      // Lugar polimórfico (país, departamento o ciudad): se conserva el tipo guardado
+      const id = record[field.idKey]
+      const type = record[field.typeKey]
+      const related = record[field.relation]
+      values[field.key] = id && type ? { type, id, name: related?.name ?? null, subtitle: null } : null
+    } else if (field.type === 'city') {
+      const city = field.valueFrom ? value : record.city
+      values[field.key] = city ? { ...city } : null
+    } else if (field.type === 'relatives') values[field.key] = Array.isArray(value) ? value.map((item) => ({ person_id: item.person_id ?? null, kinship_id: item.kinship_id ?? null })) : []
+    else if (field.type === 'time') values[field.key] = value ? String(value).slice(0, 5) : ''
     else if (field.type === 'polygon') values[field.key] = polygonPoints(record[field.payloadKey ?? 'geometry'])
     else if (field.type === 'switch') values[field.key] = !!value
     else if (field.type === 'select') values[field.key] = value ?? null
@@ -101,9 +114,20 @@ const isRequired = (field, editing, auth) => (typeof field.required === 'functio
 const toPayload = (config, values, auth, editing) => {
   const payload = {}
   config.fields.forEach((field) => {
-    if (field.type === 'info' || field.hidden?.(auth, { editing })) return
+    if (field.type === 'info') return
+    if (field.hidden?.(auth, { editing })) {
+      // Oculto al editar pero que el backend exige completo (PUT sobrescribe con null lo que no llega): se reenvía igual
+      if (editing && field.keepOnEdit) payload[field.key] = values[field.key] ?? null
+      return
+    }
     if (field.type === 'city') {
       payload[field.payloadKey ?? field.key] = values[field.key]?.id ?? null
+      return
+    }
+    if (field.type === 'place') {
+      const place = values[field.key]
+      payload[field.idKey] = place?.id ?? null
+      payload[field.typeKey] = place?.id ? place.type : null
       return
     }
     if (field.type === 'polygon') {
@@ -119,6 +143,7 @@ const toPayload = (config, values, auth, editing) => {
     if (field.type === 'number' || field.type === 'decimal') payload[field.key] = value === '' || value == null || Number.isNaN(Number(value)) ? null : Number(value)
     else if (field.type === 'switch') payload[field.key] = !!value
     else if (field.type === 'multiselect') payload[field.key] = value ?? []
+    else if (field.type === 'relatives') payload[field.key] = (value ?? []).filter((item) => item.person_id).map((item) => ({ person_id: item.person_id, kinship_id: item.kinship_id ?? null }))
     else if (field.type === 'password') {
       if (value) payload[field.key] = value
     } else if (typeof value === 'string') payload[field.key] = value.trim() === '' ? null : value.trim()
@@ -129,8 +154,9 @@ const toPayload = (config, values, auth, editing) => {
 
 // Select cuyas opciones vienen del backend (y pueden depender de otro campo)
 const RemoteSelect = ({ field, values, ...props }) => {
-  const source = field.options?.(values) ?? null
+  const source = field.choices ? null : (field.options?.(values) ?? null)
   const { options } = useRemoteOptions(source)
+  if (field.choices) return <SelectField {...props} options={field.choices} clearable={field.clearable} placeholder="Seleccione..." />
   return <SelectField {...props} options={options} clearable={field.clearable} placeholder={source ? 'Seleccione...' : 'Primero elige el campo anterior'} disabled={!source} />
 }
 
@@ -162,7 +188,7 @@ const CrudFormContent = ({ config, id, initial, locked = [], context = {} }) => 
     let active = true
     service
       .find(id, config.findParams)
-      .then((response) => active && setValues(fromRecord(config, response.data ?? {})))
+      .then((response) => active && setValues(fromRecord(config, itemOf(response, config.itemKey) ?? {})))
       .catch((error) => {
         toast.error(error?.error?.message ?? 'No se pudo cargar el registro')
         router.back()
@@ -256,6 +282,7 @@ const CrudFormContent = ({ config, id, initial, locked = [], context = {} }) => 
                 )
               }
               if (field.type === 'city') return <CityField key={field.key} icon={field.icon} label={field.label} required={required} errors={errors[field.payloadKey ?? field.key] ?? errors[field.key]} value={value} onChange={(next) => set({ [field.key]: next })} />
+              if (field.type === 'place') return <PlaceField key={field.key} icon={field.icon} label={field.label} errors={[...(errors[field.idKey] ?? []), ...(errors[field.typeKey] ?? [])]} value={value} onChange={(next) => set({ [field.key]: next })} />
               if (field.type === 'polygon') {
                 return (
                   <View key={field.key} style={{ marginBottom: 16, gap: 8 }}>
@@ -277,6 +304,8 @@ const CrudFormContent = ({ config, id, initial, locked = [], context = {} }) => 
                 )
               }
               if (field.type === 'multiselect') return <MultiSource key={field.key} field={field} values={values} {...common} required={required} value={value} onChange={(next) => set({ [field.key]: next })} />
+              if (field.type === 'relatives') return <RelativesField key={field.key} icon={field.icon} label={field.label} errors={errors[field.key]} value={value} exclude={editing ? Number(id) : undefined} onChange={(next) => set({ [field.key]: next })} />
+              if (field.type === 'time') return <TimeField key={field.key} {...common} required={required} value={value} onChange={(next) => set({ [field.key]: next })} />
               if (field.type === 'switch') return <SwitchField key={field.key} {...common} value={value} onValueChange={(next) => set({ [field.key]: next })} />
               if (field.type === 'color') return <ColorField key={field.key} {...common} value={value} onChange={(next) => set({ [field.key]: next })} />
               if (field.type === 'date') return <DateField key={field.key} {...common} required={required} value={value} onChange={(next) => set({ [field.key]: next })} maximumDate={field.maxToday ? new Date() : undefined} />

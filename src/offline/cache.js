@@ -8,7 +8,8 @@ import { readJson, removeByPrefix, writeJson } from '../utils/localStore'
  * Los errores del backend (403, 404, 422…) NO caen a la caché: se propagan.
  * Se usa para lo mínimo que hace falta para registrar sin internet (salidas del capitán, territorio, manzanas y mapa).
  */
-const PREFIX = 'cache:v1:'
+// v2: las respuestas cambiaron de forma (data.<plural>, data.<singular>); la caché v1 ya no sirve
+const PREFIX = 'cache:v2:'
 
 const keyOf = (url, params) => {
   const entries = Object.entries(params ?? {})

@@ -7,7 +7,6 @@ export const RESOURCE_LABELS = {
   cities: 'Ciudades',
   neighborhoods: 'Barrios',
   blocks: 'Manzanas',
-  meeting_points: 'Puntos de encuentro',
   outings: 'Salidas',
   records: 'Registros de predicación',
   reports: 'Reportes',

@@ -27,13 +27,12 @@ import StatusPill from './StatusPill'
 
 /**
  * Nuevo territorio (tarjeta de predicación) / editar un territorio. Las manzanas salen del mapa de la congregación
- * (GET /blocks/map?congregation_id=X): las libres se escogen al tocarlas (borde azul + check), máximo 5, y las que ya están
+ * (GET /blocks/map?congregation_id=X): las libres se escogen al tocarlas (borde azul + check), sin límite, y las que ya están
  * en otro territorio quedan BLOQUEADAS, pintadas con el color de ese territorio (al tocarlas avisa en cuál están).
  * La congregación llega por parámetro (detalle de congregación) o es la activa; la administración global o quien tiene
  * varias la escoge arriba. Guarda con POST /territories/store o PUT /territories/update/{id}:
  * `{ congregation_id (solo al crear), number, name, color, notes, block_ids }`.
  */
-const MAX_BLOCKS = 5
 
 const makeStyles = (t) => ({
   scroll: { paddingHorizontal: 12, gap: 12 },
@@ -44,7 +43,6 @@ const makeStyles = (t) => ({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 },
   bar: { alignItems: 'center', paddingBottom: 8 },
   barText: { fontFamily: font.montserratBold, fontSize: 13, color: t.blue },
-  barFull: { color: t.warningDark },
   error: { fontFamily: font.inter, fontSize: 13, color: t.dangerDark, backgroundColor: t.dangerSoft, borderRadius: radius.sm, padding: 10 },
 })
 
@@ -84,7 +82,8 @@ const SubterritoryForm = ({ id, congregationId: presetCongregation }) => {
     TerritoriesService.find(id)
       .then((response) => {
         if (!active) return
-        const t = response.data
+        const t = response.data?.territory
+        if (!t) throw new Error('Sin territorio')
         setValues({ number: t.number ?? '', name: t.name ?? '', color: t.color ?? DEFAULT_TERRITORY_COLOR, notes: t.notes ?? '' })
         setTerritoryCongregation(t.congregation_id ?? t.congregation?.id ?? null)
         setSelected((t.blocks ?? []).map((block) => block.id))
@@ -139,7 +138,6 @@ const SubterritoryForm = ({ id, congregationId: presetCongregation }) => {
     const p = polygon.props
     if (polygon.locked) return toast.warning(`La manzana ${p.code} ya está en ${p.territory_number}${p.territory_name ? ` · ${p.territory_name}` : ''}`)
     const blockId = p.id
-    if (!selected.includes(blockId) && selected.length >= MAX_BLOCKS) return toast.warning(`Un territorio puede tener máximo ${MAX_BLOCKS} manzanas. Quita una para elegir ${p.code}.`)
     setErrors((current) => ({ ...current, block_ids: undefined }))
     setSelected((current) => (current.includes(blockId) ? current.filter((item) => item !== blockId) : [...current, blockId]))
   }
@@ -157,7 +155,7 @@ const SubterritoryForm = ({ id, congregationId: presetCongregation }) => {
     if (saving) return
     const missing = {}
     if (!congregationId) missing.congregation_id = ['Escoge la congregación.']
-    if (!String(values.number).trim()) missing.number = ['El número es obligatorio.']
+    if (!String(values.number).trim()) missing.number = ['El código es obligatorio.']
     if (!String(values.name).trim()) missing.name = ['El nombre es obligatorio.']
     if (!selected.length) missing.block_ids = ['Elige al menos una manzana en el mapa.']
     if (Object.keys(missing).length) {
@@ -187,7 +185,6 @@ const SubterritoryForm = ({ id, congregationId: presetCongregation }) => {
   if (loadError) return <ErrorState error={loadError} onRetry={() => router.back()} />
 
   const blockError = errors.block_ids?.[0]
-  const full = selected.length >= MAX_BLOCKS
 
   return (
     <FormScreen dirty={dirty && !saving}>
@@ -231,7 +228,7 @@ const SubterritoryForm = ({ id, congregationId: presetCongregation }) => {
             )}
             {blockError ? <Text style={[styles.error, { marginTop: 8 }]}>{blockError}</Text> : null}
             <Text style={[styles.hint, { marginTop: 8 }]}>
-              Toca las manzanas libres (gris) para elegirlas, hasta {MAX_BLOCKS} y contiguas: se marcan en azul con check. Las que ya están en otro territorio llevan su color y están bloqueadas. Acércate para ver el código de cada manzana.
+              Toca las manzanas libres (gris) para elegirlas, las que necesites: se marcan en azul con check. Las que ya están en otro territorio llevan su color y están bloqueadas. Acércate para ver el código de cada manzana.
             </Text>
           </View>
         ) : (
@@ -239,7 +236,7 @@ const SubterritoryForm = ({ id, congregationId: presetCongregation }) => {
         )}
 
         <View style={styles.card}>
-          <InputField icon="hash" label="Número" required value={values.number} onChangeText={(text) => set({ number: text })} errors={errors.number} maxLength={20} placeholder="T-15" />
+          <InputField icon="hash" label="Código (único en la congregación)" required value={values.number} onChangeText={(text) => set({ number: text })} errors={errors.number} maxLength={20} placeholder="AER-001" />
           <InputField icon="type" label="Nombre" required value={values.name} onChangeText={(text) => set({ name: text })} errors={errors.name} maxLength={100} />
           <ColorField value={values.color} onChange={(color) => set({ color })} />
           <InputField icon="file-text" label="Notas" value={values.notes} onChangeText={(text) => set({ notes: text })} errors={errors.notes} multiline maxLength={1000} placeholder="Notas del territorio (opcional)" autoCapitalize="sentences" />
@@ -248,8 +245,8 @@ const SubterritoryForm = ({ id, congregationId: presetCongregation }) => {
       </FormScroll>
       <FormFooter>
         <View style={styles.bar}>
-          <Text style={[styles.barText, full && styles.barFull]}>
-            {selected.length}/{MAX_BLOCKS} manzanas
+          <Text style={styles.barText}>
+            {selected.length} {selected.length === 1 ? 'manzana' : 'manzanas'}
           </Text>
         </View>
         <Button variant="save" icon="save" title={editing ? 'Guardar cambios' : 'Crear territorio'} loading={saving} onPress={save} />

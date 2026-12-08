@@ -26,8 +26,9 @@ import MultiSelectField from '../../../components/MultiSelectField'
 import Spinner from '../../../components/Spinner'
 
 /**
- * Programar o editar una salida: día, hora, territorio (de la congregación activa), punto de encuentro, capitán y
- * auxiliar (solo con `outings.assign_captain`; usuarios de esa congregación), manzanas planeadas (solo las que faltan en
+ * Programar o editar una salida: día, hora, territorio (de la congregación activa), capitán y
+ * auxiliar (solo con `outings.assign_captain`; PERSONAS de /people/options, el capitán debe tener usuario), la casa del
+ * hermano anfitrión (`host_person_id`; se muestra su dirección), manzanas planeadas (solo las que faltan en
  * el ciclo abierto, GET /outings/pending_blocks) y notas. Con `territory_id` por parámetro (desde el detalle del
  * territorio) el territorio llega escogido y bloqueado. La administración global o quien tiene varias congregaciones
  * escoge la congregación arriba (al cambiarla se limpian territorio, capitán y auxiliar). Avisa en vivo si el territorio
@@ -64,9 +65,9 @@ const OutingFormContent = ({ id, territoryId }) => {
     date: toDateString(new Date()),
     time: '09:00',
     territory_id: territoryId ? Number(territoryId) : null,
-    meeting_point_id: null,
-    captain_id: canAssign ? null : (user?.id ?? null),
+    captain_id: canAssign ? null : (user?.person_id ?? null),
     auxiliary_id: null,
+    host_person_id: null,
     block_ids: [],
     notes: '',
   }))
@@ -85,7 +86,7 @@ const OutingFormContent = ({ id, territoryId }) => {
     if (!fixedTerritory) return
     let active = true
     TerritoriesService.find(fixedTerritory)
-      .then((response) => active && setFixed({ resolved: true, id: response.data?.congregation_id ?? response.data?.congregation?.id ?? null }))
+      .then((response) => active && setFixed({ resolved: true, id: response.data?.territory?.congregation_id ?? response.data?.territory?.congregation?.id ?? null }))
       .catch(() => active && setFixed({ resolved: true, id: null }))
     return () => {
       active = false
@@ -97,9 +98,9 @@ const OutingFormContent = ({ id, territoryId }) => {
   const ready = !usesFixed || fixed.resolved
   const byCongregation = congregationId ? { congregation_id: congregationId } : {}
 
-  const territories = useRemoteOptions(ready ? { url: '/territories/all', params: { ...byCongregation, per_page: 500, column: 'number', dir: 'asc' }, label: territoryLabel } : null)
-  const points = useRemoteOptions({ url: '/meeting_points/all', params: { per_page: 500, column: 'name', dir: 'asc' }, label: (p) => p.name })
-  const people = useRemoteOptions(canAssign && ready ? { url: '/users/options', params: byCongregation, paged: false, label: (u) => u.name } : null)
+  const territories = useRemoteOptions(ready ? { url: '/territories/all', listKey: 'territories', params: { ...byCongregation, per_page: 500, column: 'number', dir: 'asc' }, label: territoryLabel } : null)
+  const people = useRemoteOptions(ready ? { url: '/people/options', params: byCongregation, paged: false, label: (p) => p.full_name } : null)
+  const host = people.options.find((option) => option.value === values.host_person_id)?.item
   const pending = useRemoteOptions(values.territory_id ? { url: `/outings/pending_blocks/${values.territory_id}`, paged: false, label: (b) => `${b.code}${b.cycle_status === 'partial' ? ' (parcial)' : ''}` } : null)
 
   // Umbral de aviso (parámetro `warn_recent_days`): solo lo puede leer quien tiene settings.all; si no, el valor por defecto
@@ -116,7 +117,8 @@ const OutingFormContent = ({ id, territoryId }) => {
     OutingsService.find(id)
       .then((response) => {
         if (!active) return
-        const outing = response.data
+        const outing = response.data?.outing
+        if (!outing) throw { error: { message: 'No se pudo cargar la salida' } }
         const date = parseDate(outing.scheduled_at)
         setExistingBlocks(outing.blocks ?? [])
         setFixed({ resolved: true, id: outing.territory?.congregation_id ?? outing.territory?.congregation?.id ?? null })
@@ -124,9 +126,9 @@ const OutingFormContent = ({ id, territoryId }) => {
           date: toDateString(date),
           time: `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`,
           territory_id: outing.territory_id,
-          meeting_point_id: outing.meeting_point_id,
           captain_id: outing.captain_id,
           auxiliary_id: outing.auxiliary_id,
+          host_person_id: outing.host_person_id ?? null,
           block_ids: (outing.blocks ?? []).map((block) => block.id),
           notes: outing.notes ?? '',
         })
@@ -153,7 +155,7 @@ const OutingFormContent = ({ id, territoryId }) => {
   }
 
   const changeCongregation = () => {
-    setValues((current) => ({ ...current, territory_id: null, captain_id: canAssign ? null : current.captain_id, auxiliary_id: null, block_ids: [] }))
+    setValues((current) => ({ ...current, territory_id: null, captain_id: canAssign ? null : current.captain_id, auxiliary_id: null, host_person_id: null, block_ids: [] }))
     setErrors({})
   }
 
@@ -197,14 +199,14 @@ const OutingFormContent = ({ id, territoryId }) => {
       const payload = {
         scheduled_at: toDateTimeString(when),
         territory_id: values.territory_id,
-        meeting_point_id: values.meeting_point_id,
         captain_id: values.captain_id,
         auxiliary_id: values.auxiliary_id,
+        host_person_id: values.host_person_id,
         block_ids: values.block_ids,
         notes: values.notes.trim() || null,
       }
       const response = await (editing ? OutingsService.update(id, payload) : OutingsService.store(payload))
-      const warnings = response.data?.warnings ?? []
+      const warnings = response.data?.outing?.warnings ?? []
       toast.success(response.message ?? 'Guardado')
       if (warnings.length) setTimeout(() => toast.warning(warnings.join(' ')), 400)
       router.back()
@@ -252,7 +254,8 @@ const OutingFormContent = ({ id, territoryId }) => {
                 <Text style={styles.warnText}>{liveWarning}</Text>
               </View>
             ) : null}
-            <SelectField label="Punto de encuentro" icon="map-pin" clearable value={values.meeting_point_id} options={points.options} onChange={(next) => set({ meeting_point_id: next })} errors={errors.meeting_point_id} />
+            <SelectField label="Casa del hermano (lugar de la salida)" icon="home" clearable value={values.host_person_id} options={people.options} onChange={(next) => set({ host_person_id: next })} errors={errors.host_person_id} placeholder="Escoge al hermano anfitrión" />
+            {values.host_person_id ? <Text style={styles.hint}>{host?.address ? `Dirección: ${host.address}` : 'Este hermano no tiene dirección registrada.'}</Text> : null}
             {canAssign ? (
               <>
                 <SelectField label="Capitán" icon="user" required value={values.captain_id} options={people.options} onChange={(next) => set({ captain_id: next })} errors={errors.captain_id} />

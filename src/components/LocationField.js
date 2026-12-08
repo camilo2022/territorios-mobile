@@ -70,7 +70,7 @@ const LocationField = ({ label = 'Ubicación', latitude, longitude, onChange, er
     <View style={styles.group}>
       <FieldLabel icon="map-pin" label={label} />
       <GeoMap polygons={polygons} markers={markers} center={center} height={260} showLabels={false} onMapPress={set} />
-      <Text style={styles.coords}>{hasPoint ? `Lat ${lat.toFixed(6)} · Lng ${lng.toFixed(6)}` : 'Toca el mapa para marcar el punto de encuentro.'}</Text>
+      <Text style={styles.coords}>{hasPoint ? `Lat ${lat.toFixed(6)} · Lng ${lng.toFixed(6)}` : 'Toca el mapa para marcar la ubicación.'}</Text>
       {errorText ? <Text style={styles.error}>{errorText}</Text> : null}
       <Button variant="light" size="sm" icon="crosshair" title="Usar mi ubicación" loading={locating} onPress={useMyLocation} />
       {hasPoint ? <Button variant="ghost" size="sm" icon="x" title="Quitar ubicación" onPress={() => onChange({ latitude: '', longitude: '' })} /> : null}

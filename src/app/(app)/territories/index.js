@@ -53,7 +53,7 @@ const Territories = () => {
   const { theme } = useTheme()
   const { can, congregations, isGlobal } = useAuth()
   const showCongregation = isGlobal || congregations.length > 1
-  const list = useCrudList(TerritoriesService.all, undefined, { column: 'number', dir: 'asc', with_trashed: false })
+  const list = useCrudList(TerritoriesService.all, 'territories', undefined, { column: 'number', dir: 'asc', with_trashed: false })
   const [status, setStatus] = useState('')
 
   useFocusEffect(

@@ -67,6 +67,9 @@ const makeStyles = (t) => ({
   selSeg: { flexDirection: 'row', gap: 8, flex: 1, justifyContent: 'flex-end' },
   seg: { paddingHorizontal: 12, minHeight: 36, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: t.surfaceAlt, borderWidth: 1, borderColor: t.border },
   segOn: { backgroundColor: t.tabActiveBg, borderColor: t.blue },
+  segGreen: { backgroundColor: t.successSoft, borderColor: t.success },
+  segYellow: { backgroundColor: t.warningSoft, borderColor: t.warning },
+  segRed: { backgroundColor: t.dangerSoft, borderColor: t.danger },
   segText: { fontFamily: font.poppinsSemi, fontSize: 12, color: t.gray600 },
   segTextOn: { color: t.blue },
   remove: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
@@ -98,7 +101,7 @@ const YesNo = ({ value, onChange, styles }) => (
   </View>
 )
 
-const RecordFormContent = ({ outingId, territoryId, outing, territory, blocks, polygons, meetingPoint, fromCache }) => {
+const RecordFormContent = ({ outingId, territoryId, outing, territory, blocks, polygons, host, fromCache }) => {
   const router = useRouter()
   const toast = useToast()
   const { submit } = useOffline()
@@ -106,7 +109,7 @@ const RecordFormContent = ({ outingId, territoryId, outing, territory, blocks, p
   const { theme } = useTheme()
   const lock = useMapScrollLock()
   const [clientUuid] = useState(() => uuid())
-  const [values, setValues] = useState({ performed_on: today(), completed: false, participants: '', duration_minutes: '', observations: '' })
+  const [values, setValues] = useState({ performed_on: today(), completed: false, not_preached: false, participants: '', duration_minutes: '', observations: '' })
   const [selected, setSelected] = useState({}) // { [block_id]: { status, note } }
   const [errors, setErrors] = useState({})
   const [alert, setAlert] = useState(null)
@@ -138,7 +141,7 @@ const RecordFormContent = ({ outingId, territoryId, outing, territory, blocks, p
   const selectedIds = Object.keys(selected).map(Number)
   const byId = useMemo(() => Object.fromEntries(blocks.map((block) => [block.id, block])), [blocks])
   const selectedList = selectedIds.map((id) => byId[id]).filter(Boolean).sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }))
-  const markers = useMemo(() => (meetingPoint?.latitude != null ? [{ id: 'meeting', latitude: Number(meetingPoint.latitude), longitude: Number(meetingPoint.longitude) }] : []), [meetingPoint])
+  const markers = useMemo(() => (host?.latitude != null ? [{ id: 'meeting', latitude: Number(host.latitude), longitude: Number(host.longitude) }] : []), [host])
 
   // Avance estimado: lo que ya estaba en el ciclo abierto + lo que se marca ahora (la manzana toma su mejor estado)
   const estimate = useMemo(() => {
@@ -157,8 +160,10 @@ const RecordFormContent = ({ outingId, territoryId, outing, territory, blocks, p
   const save = async () => {
     if (saving) return
     if (!values.performed_on) return setErrors({ performed_on: ['La fecha es obligatoria.'] })
-    if (!values.completed && selectedIds.length === 0) {
-      setAlert('Marca al menos una manzana trabajada o indica que el territorio se completó.')
+    // Verde = completa, amarillo = parcial, rojo = no se hizo (igual que sin marcar: no se envía)
+    const worked = selectedIds.filter((id) => selected[id].status !== 'none')
+    if (!values.completed && !values.not_preached && worked.length === 0) {
+      setAlert('Marca al menos una manzana trabajada (verde o amarillo), indica que el territorio se completó o que no se predicó.')
       toast.error('Marca al menos una manzana trabajada.')
       return
     }
@@ -170,7 +175,9 @@ const RecordFormContent = ({ outingId, territoryId, outing, territory, blocks, p
       participants: values.participants ? Number(values.participants) : null,
       duration_minutes: values.duration_minutes ? Number(values.duration_minutes) : null,
     }
-    if (!values.completed) payload.blocks = selectedIds.map((id) => ({ block_id: id, status: selected[id].status, note: selected[id].note.trim() || null }))
+    // El backend exige manzanas salvo que se marque que no se predicó (TerritoryService::record)
+    if (values.not_preached && !values.completed) payload.not_preached = true
+    if (!values.completed && !values.not_preached) payload.blocks = worked.map((id) => ({ block_id: id, status: selected[id].status, note: selected[id].note.trim() || null }))
     if (!outingId) payload.territory_id = territory.id
 
     setSaving(true)
@@ -223,7 +230,13 @@ const RecordFormContent = ({ outingId, territoryId, outing, territory, blocks, p
         <View style={styles.card}>
           <DateField label="Fecha real de la salida" required value={values.performed_on} onChange={(next) => set({ performed_on: next })} errors={errors.performed_on} maximumDate={new Date()} />
           <Text style={styles.question}>¿Se completó el territorio?</Text>
-          <YesNo value={values.completed} onChange={(next) => set({ completed: next })} styles={styles} />
+          <YesNo value={values.completed} onChange={(next) => set({ completed: next, ...(next ? { not_preached: false } : {}) })} styles={styles} />
+          {!values.completed ? (
+            <PressableScale scaleTo={0.97} style={[styles.option, { marginTop: 10 }, values.not_preached && styles.segRed]} onPress={() => set({ not_preached: !values.not_preached })} accessibilityRole="checkbox" accessibilityState={{ checked: values.not_preached }}>
+              <Feather name={values.not_preached ? 'check-square' : 'square'} size={18} color={values.not_preached ? theme.danger : theme.gray600} />
+              <Text style={[styles.optionText, values.not_preached && { color: theme.dangerDark }]}>No se predicó en esta salida</Text>
+            </PressableScale>
+          ) : null}
           {values.completed ? (
             <View style={[styles.notice, { marginTop: 12 }]}>
               <Feather name="info" size={16} color={theme.blue} />
@@ -232,7 +245,7 @@ const RecordFormContent = ({ outingId, territoryId, outing, territory, blocks, p
           ) : null}
         </View>
 
-        {!values.completed ? (
+        {!values.completed && !values.not_preached ? (
           <>
             <PageCard title="Toca en el mapa las manzanas que se trabajaron">
               {polygons.length === 0 ? (
@@ -241,7 +254,7 @@ const RecordFormContent = ({ outingId, territoryId, outing, territory, blocks, p
                 <View style={{ gap: 12 }}>
                   <GeoMap polygons={polygons} markers={markers} selectedIds={selectedIds} onPolygonPress={(polygon) => toggleBlock(polygon.id)} height={380} locate locationLabel={(polygon) => `Estás en la manzana ${polygon.props?.code} · ${territory.number}`} onTouchChange={lock.onTouchChange} />
                   <MapLegend hideFree attribution={polygons.some((polygon) => polygon.props?.source === 'osm')} />
-                  {meetingPoint ? <Text style={styles.hint}>El círculo rojo es el punto de encuentro: {meetingPoint.name}.</Text> : null}
+                  {host ? <Text style={styles.hint}>El círculo rojo es la casa de {host.full_name}, punto de encuentro de la salida.</Text> : null}
                 </View>
               )}
               {planned.length ? (
@@ -257,9 +270,9 @@ const RecordFormContent = ({ outingId, territoryId, outing, territory, blocks, p
               ) : null}
             </PageCard>
 
-            <PageCard title={`Manzanas seleccionadas (${selectedList.length})`}>
+            <PageCard title={`Manzanas marcadas (${selectedList.length})`}>
               {selectedList.length === 0 ? (
-                <Text style={styles.hint}>Todavía no has marcado ninguna manzana.</Text>
+                <Text style={styles.hint}>Todavía no has marcado ninguna manzana. Verde = completa, amarillo = parcial, rojo = no se hizo; sin marcar = no se hizo.</Text>
               ) : (
                 selectedList.map((block, index) => {
                   const item = selected[block.id]
@@ -269,10 +282,11 @@ const RecordFormContent = ({ outingId, territoryId, outing, territory, blocks, p
                         <Text style={styles.selCode}>{block.code}</Text>
                         <View style={styles.selSeg}>
                           {[
-                            ['complete', 'Completa'],
-                            ['partial', 'Parcial'],
-                          ].map(([status, label]) => (
-                            <PressableScale key={status} scaleTo={0.95} style={[styles.seg, item.status === status && styles.segOn]} onPress={() => patchBlock(block.id, { status })} accessibilityRole="button" accessibilityState={{ selected: item.status === status }}>
+                            ['complete', 'Completa', styles.segGreen],
+                            ['partial', 'Parcial', styles.segYellow],
+                            ['none', 'No se hizo', styles.segRed],
+                          ].map(([status, label, tint]) => (
+                            <PressableScale key={status} scaleTo={0.95} style={[styles.seg, item.status === status && tint]} onPress={() => patchBlock(block.id, { status })} accessibilityRole="button" accessibilityState={{ selected: item.status === status }}>
                               <Text style={[styles.segText, item.status === status && styles.segTextOn]}>{label}</Text>
                             </PressableScale>
                           ))}
@@ -342,7 +356,7 @@ const RecordForm = () => {
 
   const { data, loading, error, reload } = useLoad(
     async () => {
-      const outing = outingId ? (await OutingsService.find(outingId)).data : null
+      const outing = outingId ? (await OutingsService.find(outingId)).data?.outing ?? null : null
       const territoryId = outing?.territory_id ?? territoryParam
       const map = await TerritoriesService.mapOne(territoryId)
       // Lista completa de manzanas (incluye las que no tienen polígono); si no hay permiso, solo las del mapa
@@ -358,7 +372,7 @@ const RecordForm = () => {
     const features = data.map.data?.blocks?.features ?? []
     const polygons = featuresToPolygons(data.map.data?.blocks, (feature) => feature.properties?.code)
     const fromMap = features.map((feature) => ({ id: feature.properties.id, code: feature.properties.code, neighborhood: feature.properties.neighborhood, cycle_status: feature.properties.cycle_status }))
-    const extra = (data.list?.data?.data ?? []).filter((block) => !fromMap.some((item) => item.id === block.id)).map((block) => ({ id: block.id, code: block.code, neighborhood: block.neighborhood?.name, cycle_status: block.cycle_status ?? 'pending' }))
+    const extra = (data.list?.data?.blocks ?? []).filter((block) => !fromMap.some((item) => item.id === block.id)).map((block) => ({ id: block.id, code: block.code, neighborhood: block.neighborhood?.name, cycle_status: block.cycle_status ?? 'pending' }))
     const blocks = [...fromMap, ...extra].sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }))
     return { polygons, blocks }
   }, [data])
@@ -381,7 +395,7 @@ const RecordForm = () => {
       territory={data.map.data.territory}
       blocks={prepared.blocks}
       polygons={prepared.polygons}
-      meetingPoint={data.outing?.meeting_point}
+      host={data.outing?.host}
       fromCache={!!data.map.fromCache}
     />
   )

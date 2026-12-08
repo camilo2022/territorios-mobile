@@ -74,7 +74,7 @@ const TerritoryView = () => {
   const map = useLoad(id ? () => TerritoriesService.mapOne(id) : null, [id])
   const detail = useLoad(id && can('territories.find') ? () => TerritoriesService.find(id) : null, [id])
   const history = useLoad(id && can('territories.history') ? () => TerritoriesService.history(id) : null, [id])
-  const info = detail.data?.data
+  const info = detail.data?.data?.territory
   const territory = map.data?.data?.territory ? { ...map.data.data.territory, ...(info ? { neighborhood: info.neighborhood, congregation: info.congregation } : {}) } : null
   usePageAction(territory ? `Territorio ${territory.number}` : 'Territorio')
 
@@ -123,7 +123,7 @@ const TerritoryView = () => {
 
   const nextOuting = info?.next_outing
   const nextDate = nextOuting ? parseDate(nextOuting.scheduled_at) : null
-  const nextText = nextDate ? `Ya está en la salida del ${DAYS[nextDate.getDay()]} ${formatShortDate(nextDate)} · ${formatTime(nextDate)}${nextOuting.captain?.name ? ` · ${nextOuting.captain.name}` : ''}` : null
+  const nextText = nextDate ? `Ya está en la salida del ${DAYS[nextDate.getDay()]} ${formatShortDate(nextDate)} · ${formatTime(nextDate)}${nextOuting.captain?.full_name ? ` · ${nextOuting.captain.full_name}` : ''}` : null
   const assignOuting = () => open(router, '/outings/form', { territory_id: territory.id })
   const place = [territory.neighborhood?.name ? `Barrio ${territory.neighborhood.name}` : null, territory.congregation?.name].filter(Boolean).join(' · ')
   const blockList = (info?.blocks ?? []).slice().sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }))

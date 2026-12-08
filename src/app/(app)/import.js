@@ -45,7 +45,7 @@ const Import = () => {
   usePageAction('Importar territorios')
   const { neighborhood_id: presetNeighborhood } = useRouteParams()
   const [neighborhoodId, setNeighborhoodId] = useState(presetNeighborhood ? Number(presetNeighborhood) : null)
-  const { options: neighborhoods } = useRemoteOptions({ url: '/neighborhoods/all', params: { per_page: 500, column: 'name', dir: 'asc' }, label: (item) => [item.name, item.city?.name].filter(Boolean).join(' · ') })
+  const { options: neighborhoods } = useRemoteOptions({ url: '/neighborhoods/all', listKey: 'neighborhoods', params: { per_page: 500, column: 'name', dir: 'asc' }, label: (item) => [item.name, item.city?.name].filter(Boolean).join(' · ') })
   const toast = useToast()
   const confirm = useConfirm()
   const styles = useStyles(makeStyles)

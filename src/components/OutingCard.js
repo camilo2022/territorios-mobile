@@ -16,7 +16,7 @@ export const OUTING_STATUS = {
 }
 
 /**
- * Tarjeta de una salida: bloque de fecha a la izquierda, territorio, punto de encuentro, capitán/auxiliar y el estado.
+ * Tarjeta de una salida: bloque de fecha a la izquierda, territorio, casa del anfitrión, capitán/auxiliar y el estado.
  * `highlight` la pinta con el degradado de la marca (próxima salida del Inicio). `showDate` muestra el día; en la
  * agenda por semana ya hay un título de día y solo se muestra la hora. Si el usuario tiene varias congregaciones (o es
  * la administración global) también muestra la congregación del territorio.
@@ -55,7 +55,7 @@ const OutingCard = ({ outing, onPress, showDate = true, showCaptain = true, styl
   const status = OUTING_STATUS[outing.status] ?? OUTING_STATUS.scheduled
   const blocks = (outing.blocks ?? []).map((block) => block.code)
   const territory = outing.territory ? `${outing.territory.number} · ${outing.territory.name}` : 'Territorio'
-  const people = [outing.captain?.name, outing.auxiliary?.name].filter(Boolean)
+  const people = [outing.captain?.full_name, outing.auxiliary?.full_name].filter(Boolean)
 
   return (
     <PressableScale scaleTo={0.98} style={[styles.card, outing.status === 'cancelled' && styles.cancelled, style]} onPress={onPress} disabled={!onPress} accessibilityRole="button">
@@ -77,7 +77,7 @@ const OutingCard = ({ outing, onPress, showDate = true, showCaptain = true, styl
         {!showDate && date ? <Line icon="clock" text={formatTime(date)} styles={styles} color={theme.gray500} /> : null}
         {showDate && date ? <Line icon="calendar" text={`${cap(DAYS_SHORT[date.getDay()])} ${formatShortDate(date)} · ${formatTime(date)}`} styles={styles} color={theme.gray500} /> : null}
         {congregation ? <Line icon="flag" text={congregation} styles={styles} color={theme.gray500} /> : null}
-        {outing.meeting_point ? <Line icon="map-pin" text={outing.meeting_point.name} styles={styles} color={theme.gray500} /> : null}
+        {outing.host ? <Line icon="home" text={[outing.host.full_name, outing.host.address].filter(Boolean).join(' · ')} styles={styles} color={theme.gray500} /> : null}
         {showCaptain && people.length ? <Line icon="user" text={people.join(' + ')} styles={styles} color={theme.gray500} /> : null}
         {blocks.length ? <Line icon="grid" text={`Manzanas: ${blocks.join(', ')}`} styles={styles} color={theme.gray500} /> : null}
         {(outing.warnings ?? []).map((warning) => (

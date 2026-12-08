@@ -30,7 +30,7 @@ Los mapas nativos usan `react-native-maps` (incluido en Expo Go). Para compilar 
 País → Departamento → Ciudad → **Barrio** (con sus manzanas) → la **Congregación** recibe barrios (todo el barrio o parte: por manzana) → **Territorio** (1 a 5 manzanas contiguas de la congregación) → **Salida semanal**. Un usuario puede pertenecer a varias congregaciones (sin ninguna = administración global); la congregación activa se escoge con `CongregationPicker` (mapa, territorios y salidas) y se guarda en `AuthContext`.
 - **Configuración**: Módulos, Usuarios (con sus congregaciones), Roles, Permisos, Eventos, Importar territorios (GeoJSON a un barrio), Parámetros.
 - **Administración**: Mapa general (selector de congregación), Congregaciones (detalle: barrios asignados con «Todo/Parte del barrio», territorios asignados, usuarios, botones Mapa · Editar · Historial; «Asignar barrio» con selección de manzanas en el mapa y atajo por área), País → Departamentos → Ciudades → Barrios (listas tipo kanri, cada nivel abre el siguiente con migas de pan; el barrio muestra y gestiona sus manzanas: OSM, dibujar, GeoJSON).
-- **Programación**: Salidas semanales (día, hora, punto, capitán y territorio de la congregación), Mis salidas, Puntos de encuentro.
+- **Programación**: Salidas semanales (día, hora, capitán, hermano anfitrión —su dirección es el lugar de la salida— y territorio de la congregación) y Mis salidas.
 - **Reportes**: reportes dinámicos (columnas y filtros por reporte, tabla con paginación).
 - La campana de la barra inferior y «Eventos» abren el mismo feed de notificaciones (con insignia de no leídas). El lápiz es «Salidas y registro».
 - Cada detalle tiene «Historial» (`/audit_timeline`, auditoría del registro) si el usuario tiene el permiso `recurso.audit`.

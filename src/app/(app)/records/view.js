@@ -32,7 +32,7 @@ const RecordView = () => {
   const styles = useStyles(makeStyles)
   const { can } = useAuth()
   const { data, loading, error, reload } = useLoad(id ? () => RecordsService.find(id) : null, [id])
-  const record = data?.data
+  const record = data?.data?.record
 
   if (loading) return <Spinner screen />
   if (error && !record) return <ErrorState error={error} onRetry={reload} />
@@ -42,7 +42,7 @@ const RecordView = () => {
       <PageCard title={`${record.territory?.number} · ${record.territory?.name}`}>
         <InfoLine first icon="calendar" label="Fecha" value={formatLongDate(record.performed_on)} />
         <InfoLine icon="flag" label="Resultado" value={record.completed ? 'Territorio completo' : 'Parcial'} tone={record.completed ? 'success' : 'warning'} />
-        <InfoLine icon="user" label="Capitán" value={record.captain?.name} />
+        <InfoLine icon="user" label="Capitán" value={record.captain?.full_name} />
         <InfoLine icon="users" label="Participantes" value={record.participants} />
         <InfoLine icon="clock" label="Duración" value={record.duration_minutes ? `${record.duration_minutes} min` : null} />
       </PageCard>

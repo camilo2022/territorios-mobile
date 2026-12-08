@@ -54,7 +54,7 @@ const OutingsWeek = () => {
   const { data, loading, error, reload, refreshing, refresh } = useLoad(() => OutingsService.all({ week, column: 'scheduled_at', dir: 'asc', per_page: 200, ...(activeCongregationId ? { congregation_id: activeCongregationId } : {}) }), [week, syncedAt, activeCongregationId])
 
   const days = useMemo(() => {
-    const items = data?.data?.data ?? []
+    const items = data?.data?.outings ?? []
     return Array.from({ length: 7 }, (_, index) => {
       const date = addDays(start, index)
       const key = toDateString(date)

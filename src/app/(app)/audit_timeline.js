@@ -5,6 +5,7 @@ import { get } from '../../api/call'
 import { useAuth } from '../../context/AuthContext'
 import { usePageAction } from '../../context/ChromeContext'
 import { useRouteParams } from '../../navigation/params'
+import { listOf, paginationOf } from '../../utils/response'
 import { useStyles, useTheme } from '../../theme/ThemeContext'
 import { font } from '../../theme/fonts'
 import { cardShadow, radius, NAV_SPACE } from '../../theme/layout'
@@ -19,7 +20,7 @@ import Spinner from '../../components/Spinner'
 
 /**
  * Historial de cambios de un registro (portado de kanri): GET `${path}/audit/${id}?page&per_page` → paginado
- * `{ data: [{ id, event, user, ip_address, old_values, new_values, created_at }], current_page, last_page }`.
+ * `{ data: { audits: [{ id, event, user, ip_address, old_values, new_values, created_at }], meta: { pagination } } }`.
  * Los eventos se agrupan por día, cada uno con su ícono (Creó/Editó/Desactivó/Activó), quién, la hora y los cambios.
  *
  * Se abre con `open(router, '/audit_timeline', { path: '/congregations', permission: 'congregations.audit', id, title })`.
@@ -107,10 +108,10 @@ const AuditTimelineContent = ({ path, id, title }) => {
       setError(null)
       try {
         const response = await get(`${path}/audit/${id}`, { page, per_page: PER_PAGE })
-        const data = response.data ?? {}
-        const list = data.data ?? []
+        const list = listOf(response, 'audits')
+        const meta = paginationOf(response, { current_page: page, total_pages: 1, total: list.length })
         setAudits((previous) => (page === 1 ? list : [...previous, ...list]))
-        setPagination({ current_page: data.current_page ?? page, last_page: data.last_page ?? 1, total: data.total ?? list.length })
+        setPagination({ current_page: meta.current_page ?? page, last_page: meta.total_pages ?? 1, total: meta.total ?? list.length })
       } catch (failure) {
         setError(failure?.error?.message ?? failure?.message ?? 'No se pudo cargar el historial')
       }

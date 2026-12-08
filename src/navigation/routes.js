@@ -16,7 +16,6 @@ export const ROUTES = {
   '/congregations': '/congregations',
   '/outings': '/outings',
   '/my_outings': '/my_outings',
-  '/meeting_points': '/meeting_points',
   '/records': '/records',
   '/record': '/record',
   '/notifications': '/notifications',
@@ -27,6 +26,17 @@ export const ROUTES = {
   '/settings': '/settings',
   '/import': '/import',
   '/modules': '/modules',
+  '/people': '/people',
+  '/groups': '/groups',
+  '/kingdom_halls': '/kingdom_halls',
+  '/ranks': '/ranks',
+  '/assignments': '/assignments',
+  '/person_types': '/person_types',
+  '/document_types': '/document_types',
+  '/marital_statuses': '/marital_statuses',
+  '/genders': '/genders',
+  '/kinships': '/kinships',
+  '/notification_types': '/notification_types',
 }
 
 export const resolveRoute = (url) => ROUTES[url] ?? null

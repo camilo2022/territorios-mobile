@@ -12,6 +12,7 @@ import { useStyles, useTheme } from '../theme/ThemeContext'
 import { font } from '../theme/fonts'
 import { cardShadow, radius, size, NAV_SPACE } from '../theme/layout'
 import ActionSheet from '../components/ActionSheet'
+import Button from '../components/Button'
 import DropdownMenu, { MenuItem } from '../components/DropdownMenu'
 import EmptyState from '../components/EmptyState'
 import ErrorState from '../components/ErrorState'
@@ -62,7 +63,7 @@ const CrudList = ({ config, params = {} }) => {
   const service = config.service
   const parent = config.parent
   const parentId = parent && params[parent.param] ? params[parent.param] : null
-  const list = useCrudList(service.all, { ...(parentId ? { [parent.key]: parentId } : {}), ...(config.filters?.(auth) ?? {}) }, { with_trashed: config.noTrash ? undefined : true, ...config.initial })
+  const list = useCrudList(service.all, config.listKey, { ...(parentId ? { [parent.key]: parentId } : {}), ...(config.filters?.(auth) ?? {}) }, { with_trashed: config.noTrash ? undefined : true, ...config.initial })
   const [selected, setSelected] = useState(null)
   const [sortMenu, setSortMenu] = useState(false)
 
@@ -113,7 +114,8 @@ const CrudList = ({ config, params = {} }) => {
     if (children && !trashed && (!children.perm || can(children.perm))) actions.push({ label: children.label, icon: children.icon ?? 'chevrons-right', onPress: () => open(router, children.path, children.params(row)) })
     if (config.viewPath && !trashed) actions.push({ label: config.viewLabel ?? 'Ver detalle', icon: 'eye', onPress: () => open(router, config.viewPath, { id: row.id }) })
     if (can(`${config.perm}update`) && !trashed) actions.push({ label: 'Editar', icon: 'edit-2', onPress: () => open(router, `${config.path}/edit`, { ...parentParams, id: row.id }) })
-    if (can(`${config.perm}audit`)) actions.push({ label: 'Historial', icon: 'clock', onPress: () => open(router, '/audit_timeline', { path: config.auditPath ?? config.path, permission: `${config.perm}audit`, id: row.id, title: config.row(row).title }) })
+    // `has_audits` viene en cada fila de la lista: sin cambios registrados no hay historial que abrir
+    if (can(`${config.perm}audit`) && row.has_audits !== false) actions.push({ label: 'Historial', icon: 'clock', onPress: () => open(router, '/audit_timeline', { path: config.auditPath ?? config.path, permission: `${config.perm}audit`, id: row.id, title: config.row(row).title }) })
     if (!trashed && can(`${config.perm}delete`)) actions.push({ label: 'Desactivar', icon: 'slash', danger: true, onPress: () => toggle(row) })
     if (trashed && can(`${config.perm}restore`)) actions.push({ label: 'Activar', icon: 'rotate-ccw', success: true, onPress: () => toggle(row) })
     return actions
@@ -146,6 +148,10 @@ const CrudList = ({ config, params = {} }) => {
               <Text style={styles.trailText}>{trail.map((item) => String(item).toUpperCase()).join('  ›  ')}</Text>
             </View>
           </View>
+        ) : null}
+
+        {config.inner && can(`${config.inner.perm}all`) ? (
+          <Button variant="light" icon={config.inner.icon} title={config.inner.title} onPress={() => open(router, config.inner.path)} />
         ) : null}
 
         <View style={styles.toolbar}>

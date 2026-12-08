@@ -82,11 +82,11 @@ export const activeFilterCount = (report, values) => Object.keys(buildFilters(re
 const readPath = (data, path) => String(path).split('.').reduce((acc, key) => (acc === null || acc === undefined ? undefined : acc[key]), data)
 
 /**
- * Opciones de un select con catálogo: la respuesta puede ser una lista (`data`) o un paginado (`data.data`).
+ * Opciones de un select con catálogo: la respuesta puede ser una lista (`data`) o un paginado con la lista bajo su clave en plural (`data.territories`, `data.users`…).
  * La etiqueta une los campos de `option` con " · " (territorio: "T-01 · Virgilio Barco 1").
  */
 export const toOptions = (body, filter) => {
-  const items = Array.isArray(body?.data) ? body.data : Array.isArray(body?.data?.data) ? body.data.data : []
+  const items = Array.isArray(body?.data) ? body.data : (Object.values(body?.data ?? {}).find(Array.isArray) ?? [])
   const fields = filter.option?.length ? filter.option : ['name']
   return items.map((item) => ({
     value: item.id,

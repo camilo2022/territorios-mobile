@@ -1,3 +1,3 @@
 import { createCrudService } from './crud.service'
 
-export default createCrudService('/meeting_points')
+export default createCrudService('/kingdom_halls')

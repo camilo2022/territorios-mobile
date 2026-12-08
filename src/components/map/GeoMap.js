@@ -17,7 +17,7 @@ import useUserLocation from './useUserLocation'
  * @param {Function} onPolygonPress  (polygon) => void; sin ella los polígonos no reciben toques
  * @param {Function} onMapPress    ({ latitude, longitude }) => void (tocar el fondo del mapa)
  * @param {Function} onRegionChangeComplete (region) => void, tras cada movimiento del mapa
- * @param {Array}  markers         [{ id, latitude, longitude, title }] (puntos de encuentro, ubicación elegida)
+ * @param {Array}  markers         [{ id, latitude, longitude, title }] (casa del anfitrión, ubicación elegida)
  * @param {Object} focus          { latitude, longitude, delta? } centra el mapa ahí (búsqueda de ciudad) en vez de encuadrar los polígonos
  * @param {Object} initialRegion  región inicial fija (p. ej. zoom de calle); con ella el mapa NO se reencuadra solo al cambiar los polígonos
  * @param {number|null} height     alto del mapa (null: lo da `style`, p. ej. flex: 1)

@@ -59,9 +59,9 @@ const RoleMatrix = ({ id }) => {
     Promise.all([PermissionsService.all({ per_page: 1000, column: 'name', dir: 'asc' }), editing ? RolesService.find(id) : null])
       .then(([all, role]) => {
         if (!active) return
-        setPermissions(all.data?.data ?? [])
+        setPermissions(all.data?.permissions ?? [])
         if (role) {
-          const record = role.data
+          const record = role.data?.role ?? {}
           setValues({ name: record.name, title: record.title ?? '', description: record.description ?? '', permission_ids: (record.permissions ?? []).map((permission) => permission.id) })
         }
       })
@@ -88,6 +88,7 @@ const RoleMatrix = ({ id }) => {
     const missing = {}
     if (!values.name.trim()) missing.name = ['El nombre es obligatorio.']
     if (!values.title.trim()) missing.title = ['El título es obligatorio.']
+    if (!values.description.trim()) missing.description = ['La descripción es obligatoria.']
     if (Object.keys(missing).length) {
       setErrors(missing)
       return toast.error('Completa los campos obligatorios.')
@@ -96,7 +97,7 @@ const RoleMatrix = ({ id }) => {
     if (!ok) return
     setSaving(true)
     try {
-      const payload = { name: values.name.trim(), title: values.title.trim(), description: values.description.trim() || null, permission_ids: values.permission_ids }
+      const payload = { name: values.name.trim(), title: values.title.trim(), description: values.description.trim(), permission_ids: values.permission_ids }
       const response = await (editing ? RolesService.update(id, payload) : RolesService.store(payload))
       toast.success(response.message ?? 'Guardado')
       router.back()
@@ -127,7 +128,7 @@ const RoleMatrix = ({ id }) => {
         <View style={styles.card}>
           <InputField icon="shield" label="Nombre técnico" required value={values.name} onChangeText={(text) => setValues((current) => ({ ...current, name: text }))} errors={errors.name} editable={!editing} placeholder="captain" maxLength={60} />
           <InputField icon="type" label="Título" required value={values.title} onChangeText={(text) => setValues((current) => ({ ...current, title: text }))} errors={errors.title} placeholder="Capitán" maxLength={100} />
-          <InputField icon="align-left" label="Descripción" value={values.description} onChangeText={(text) => setValues((current) => ({ ...current, description: text }))} errors={errors.description} multiline maxLength={255} placeholder="Descripción" autoCapitalize="sentences" />
+          <InputField icon="align-left" label="Descripción" required value={values.description} onChangeText={(text) => setValues((current) => ({ ...current, description: text }))} errors={errors.description} multiline maxLength={255} placeholder="Descripción" autoCapitalize="sentences" />
           <View style={styles.head}>
             <Text style={styles.count}>Permisos del rol</Text>
             <StatusPill label={`${values.permission_ids.length} de ${permissions.length}`} tone="info" dot={false} />

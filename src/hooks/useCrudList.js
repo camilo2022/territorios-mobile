@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useToast } from '../context/ToastContext'
+import { listOf, paginationOf } from '../utils/response'
 
 /**
  * Estado de un listado paginado del servidor: { search, per_page, page, column, dir, with_trashed } y la respuesta
- * paginada del backend `data: { data: [...], current_page, last_page, per_page, total }`.
+ * paginada del backend `data: { <listKey>: [...], meta: { pagination: { total, count, per_page, current_page, total_pages } } }`.
  *
  * @param {Function} fetcher - (params) => Promise con la respuesta de /all
+ * @param {string} listKey - clave de la lista dentro de `data` (el plural del recurso)
  * @param {Object} [extraParams] - filtros adicionales (se envían en cada petición)
  * @param {Object} [initial] - cambios al estado inicial (por ejemplo { column: 'created_at', dir: 'desc' })
  */
 const INITIAL = { search: '', per_page: 15, page: 1, column: 'id', dir: 'asc', with_trashed: true }
 const EMPTY_PAGE = { total: 0, current_page: 1, total_pages: 1, per_page: 15 }
 
-const useCrudList = (fetcher, extraParams, initial) => {
+const useCrudList = (fetcher, listKey, extraParams, initial) => {
   const toast = useToast()
   const [params, setParams] = useState({ ...INITIAL, ...initial })
   const [rows, setRows] = useState([])
@@ -37,12 +39,11 @@ const useCrudList = (fetcher, extraParams, initial) => {
       try {
         const response = await fetcherRef.current({ ...current, ...extra })
         if (id !== request.current) return
-        const page = response.data ?? {}
-        const list = page.data ?? []
+        const list = listOf(response, listKey)
         hasRows.current = list.length > 0
         setRows(list)
         setError(null)
-        setPagination({ total: page.total ?? list.length, current_page: page.current_page ?? 1, total_pages: page.last_page ?? 1, per_page: page.per_page ?? list.length })
+        setPagination(paginationOf(response, { total: list.length, per_page: list.length }))
       } catch (error) {
         if (id !== request.current) return
         // Un 422 del buscador (p. ej. "No se permiten etiquetas HTML ni scripts.") trae el motivo en errors.search
@@ -57,7 +58,7 @@ const useCrudList = (fetcher, extraParams, initial) => {
         }
       }
     },
-    [extra, toast],
+    [listKey, extra, toast],
   )
 
   useEffect(() => {

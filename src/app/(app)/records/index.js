@@ -30,7 +30,7 @@ const makeStyles = (t) => ({
   stack: { gap: 10 },
 })
 
-const territoryOptions = { url: '/territories/all', params: { per_page: 500, column: 'number', dir: 'asc' }, label: (t) => `${t.number} · ${t.name}` }
+const territoryOptions = { url: '/territories/all', listKey: 'territories', params: { per_page: 500, column: 'number', dir: 'asc' }, label: (t) => `${t.number} · ${t.name}` }
 
 const Records = () => {
   usePageAction('Historial de predicación')
@@ -38,7 +38,7 @@ const Records = () => {
   const styles = useStyles(makeStyles)
   const { theme } = useTheme()
   const { can } = useAuth()
-  const list = useCrudList(RecordsService.all, undefined, { column: 'performed_on', dir: 'desc', with_trashed: undefined })
+  const list = useCrudList(RecordsService.all, 'records', undefined, { column: 'performed_on', dir: 'desc', with_trashed: undefined })
   const [completed, setCompleted] = useState('')
   const [territory, setTerritory] = useState(null)
   const { options } = useRemoteOptions(territoryOptions)
@@ -94,7 +94,7 @@ const Records = () => {
                   icon={record.completed ? 'check-circle' : 'clock'}
                   tone={record.completed ? 'success' : 'warning'}
                   title={`${record.territory?.number ?? ''} · ${record.territory?.name ?? ''}`}
-                  subtitle={`${formatDate(record.performed_on)} · ${record.captain?.name ?? 'Sin capitán'} · ${(record.blocks ?? []).length} manzanas`}
+                  subtitle={`${formatDate(record.performed_on)} · ${record.captain?.full_name ?? 'Sin capitán'} · ${(record.blocks ?? []).length} manzanas`}
                   right={<StatusPill label={record.completed ? 'Completo' : 'Parcial'} tone={record.completed ? 'success' : 'warning'} />}
                   onPress={() => open(router, '/records/view', { id: record.id })}
                 />
